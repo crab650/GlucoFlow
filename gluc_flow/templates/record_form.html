@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ selected_date.strftime('%Y/%m/%d') }} 紀錄 · GlucoFlow{% endblock %}
+{% block content %}
+<div class="form-heading">
+  <a class="back-link" href="{{ url_for('web.dashboard', month=selected_date.strftime('%Y-%m')) }}">← {{ t('back_month') }}</a>
+  <div class="eyebrow">{{ t('daily_record') }}</div><h1>{{ selected_date.year }} / {{ '%02d'|format(selected_date.month) }} / {{ '%02d'|format(selected_date.day) }}</h1>
+  <p>{{ t('form_intro') }}</p>
+</div>
+<form method="post" class="record-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <nav class="period-tabs" aria-label="{{ t('time_period') }}">
+    <button type="button" data-period="breakfast">☀ {{ t('morning') }}</button>
+    <button type="button" data-period="lunch">◉ {{ t('noon') }}</button>
+    <button type="button" data-period="dinner">☾ {{ t('evening') }}</button>
+  </nav>
+  <p class="period-hint">{{ t('period_hint') }}</p>
+  <section class="step-card fasting period-panel period-breakfast period-active"><div class="step-number">1</div><div class="step-copy"><h2>{{ t('morning_fasting') }}</h2><p>{{ t('fasting_help') }}</p></div><label>{{ t('glucose') }} <span>mmol/L</span><input type="number" inputmode="decimal" min="1" max="40" step="0.1" name="fasting_glucose" value="{{ record.get('fasting_glucose') or '' }}" placeholder="4.8"></label></section>
+  {% for meal, title_key, time_step, glucose_step in [('breakfast','breakfast',2,3), ('lunch','lunch',4,5), ('dinner','dinner',6,7)] %}
+  <section class="meal-card period-panel period-{{ meal }} {{ 'period-active' if meal == 'breakfast' }}">
+    <div class="meal-header"><span>{{ t(title_key) }}</span><small>{{ t('entry', number=time_step) }} · {{ t('entry', number=glucose_step) }}</small></div>
+    <div class="meal-fields">
+      <label>{{ t('meal_time') }}<input type="time" name="{{ meal }}_time" value="{{ record.get(meal ~ '_time') or '' }}"></label>
+      <label>{{ t('what_ate') }}<input name="{{ meal }}_food" maxlength="300" value="{{ record.get(meal ~ '_food') or '' }}" placeholder="{{ t('food_placeholder') }}"></label>
+      <label>{{ t('after_meal_glucose') }} <span>mmol/L</span><input type="number" inputmode="decimal" min="1" max="40" step="0.1" name="{{ meal }}_glucose" value="{{ record.get(meal ~ '_glucose') or '' }}" placeholder="6.9"></label>
+    </div>
+  </section>
+  {% endfor %}
+  <section class="notes-card"><label>{{ t('notes') }}<textarea name="notes" maxlength="1000" rows="3" placeholder="{{ t('notes_placeholder') }}">{{ record.get('notes') or '' }}</textarea></label></section>
+  <div class="form-actions"><a class="button button-secondary" href="{{ url_for('web.dashboard', month=selected_date.strftime('%Y-%m')) }}">{{ t('cancel') }}</a><button class="button button-primary" type="submit">{{ t('save') }}</button></div>
+</form>
+<script src="{{ url_for('static', filename='js/record-form.js') }}" defer></script>
+{% endblock %}

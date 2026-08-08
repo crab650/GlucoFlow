@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}建立帳號 · GlucoFlow{% endblock %}
+{% block page_class %}auth-page{% endblock %}
+{% block content %}
+<section class="auth-card">
+  <div class="eyebrow">{{ t('first_setup') }}</div>
+  <h1>{{ t('setup_title') }}</h1>
+  <p>{{ t('setup_intro') }}</p>
+  <form method="post" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>{{ t('display_name') }}<input name="display_name" maxlength="80" required autofocus></label>
+    <label>{{ t('login_username') }}<input name="username" maxlength="80" autocomplete="username" required></label>
+    <label>{{ t('password') }} <small>{{ t('password_hint') }}</small><input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+    <button class="button button-primary" type="submit">{{ t('create_account') }}</button>
+  </form>
+</section>
+{% endblock %}

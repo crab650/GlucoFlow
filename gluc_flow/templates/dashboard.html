@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}{{ year }} 年 {{ month }} 月 · GlucoFlow{% endblock %}
+{% block content %}
+<section class="hero">
+  <div><div class="eyebrow">{{ t('monthly_overview') }}</div><h1>{{ t('tracking_title') }}</h1><p>{{ session.get('display_name') }}，{{ t('tracking_intro') }}</p></div>
+  <div class="hero-actions">
+    <a class="button button-export desktop-only" href="{{ url_for('web.export_excel', month=('%04d-%02d'|format(year, month))) }}">⇩ {{ t('export_excel') }}</a>
+    <a class="button button-primary" href="{{ url_for('web.edit_record', record_date=today_iso) }}">＋ {{ t('today_record') }}</a>
+  </div>
+</section>
+
+<nav class="month-nav" aria-label="月份切換">
+  <a href="{{ url_for('web.dashboard', month=previous_month) }}" aria-label="{{ t('previous_month') }}">←</a>
+  <strong>{{ year }} {{ t('year') }} {{ month }} {{ t('month') }}</strong>
+  <a href="{{ url_for('web.dashboard', month=next_month) }}" aria-label="{{ t('next_month') }}">→</a>
+</nav>
+
+<div class="legend"><span><i class="dot normal"></i>{{ t('in_range') }}</span><span><i class="dot high"></i>{{ t('above_range') }}</span><span class="threshold">{{ t('threshold') }}</span></div>
+
+<section class="chart-card">
+  <div class="chart-heading"><div><h2>{{ t('trend_title') }}</h2><p>{{ t('trend_intro') }}</p></div><span>mmol/L</span></div>
+  {% if chart.has_data %}
+  <div class="chart-legend">
+    {% for series in chart.series %}<span><i style="background:{{ series.color }}"></i>{{ series.label }}</span>{% endfor %}
+  </div>
+  <div class="chart-scroll">
+    <svg class="trend-chart" viewBox="0 0 1000 235" role="img" aria-label="{{ t('trend_title') }}">
+      {% for tick in chart.y_ticks %}
+      <line x1="55" y1="{{ tick.y }}" x2="975" y2="{{ tick.y }}" class="grid-line"/>
+      <text x="45" y="{{ tick.y + 4 }}" text-anchor="end" class="axis-label">{{ tick.value }}</text>
+      {% endfor %}
+      {% for day_number in [1, 5, 10, 15, 20, 25, 30] if day_number <= days|length %}
+      {% set day_x = 55 + ((day_number - 1) / (days|length)) * 920 %}
+      <text x="{{ day_x }}" y="227" text-anchor="middle" class="axis-label">{{ day_number }}</text>
+      {% endfor %}
+      {% for series in chart.series %}
+        {% if series.points %}
+        <polyline points="{% for point in series.points %}{{ point[0] }},{{ point[1] }} {% endfor %}" fill="none" stroke="{{ series.color }}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        {% for point in series.points %}<circle cx="{{ point[0] }}" cy="{{ point[1] }}" r="4" fill="#fff" stroke="{{ series.color }}" stroke-width="3"/>{% endfor %}
+        {% endif %}
+      {% endfor %}
+    </svg>
+  </div>
+  {% else %}<div class="chart-empty"><span>⌁</span>{{ t('no_chart_data') }}</div>{% endif %}
+</section>
+
+<section class="table-card">
+  <div class="table-scroll">
+    <table class="glucose-table">
+      <thead><tr>
+        <th rowspan="2">{{ t('date') }}</th><th class="glucose-head">{{ t('fasting') }}</th>
+        <th colspan="2">{{ t('breakfast') }}</th><th class="glucose-head">{{ t('after_hour') }}</th>
+        <th colspan="2">{{ t('lunch') }}</th><th class="glucose-head">{{ t('after_hour') }}</th>
+        <th colspan="2">{{ t('dinner') }}</th><th class="glucose-head">{{ t('after_hour') }}</th><th rowspan="2">{{ t('notes') }}</th>
+      </tr><tr><th>{{ t('entry', number=1) }}</th><th>{{ t('time') }}</th><th>{{ t('food') }}</th><th>{{ t('entry', number=3) }}</th><th>{{ t('time') }}</th><th>{{ t('food') }}</th><th>{{ t('entry', number=5) }}</th><th>{{ t('time') }}</th><th>{{ t('food') }}</th><th>{{ t('entry', number=7) }}</th></tr></thead>
+      <tbody>
+      {% for day, record in days %}
+        <tr onclick="location.href='{{ url_for('web.edit_record', record_date=day.isoformat()) }}'" tabindex="0">
+          <th><a href="{{ url_for('web.edit_record', record_date=day.isoformat()) }}">{{ day.day }} {{ t('day') }} <small>{{ ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][day.weekday()] }}</small></a></th>
+          <td class="glucose {{ record['fasting_glucose']|glucose_status(5.1) if record else 'empty' }}">{{ record['fasting_glucose'] if record and record['fasting_glucose'] is not none else '—' }}</td>
+          <td>{{ record['breakfast_time'] or '—' if record else '—' }}</td><td class="food">{{ record['breakfast_food'] or '—' if record else '—' }}</td>
+          <td class="glucose {{ record['breakfast_glucose']|glucose_status(7.8) if record else 'empty' }}">{{ record['breakfast_glucose'] if record and record['breakfast_glucose'] is not none else '—' }}</td>
+          <td>{{ record['lunch_time'] or '—' if record else '—' }}</td><td class="food">{{ record['lunch_food'] or '—' if record else '—' }}</td>
+          <td class="glucose {{ record['lunch_glucose']|glucose_status(7.8) if record else 'empty' }}">{{ record['lunch_glucose'] if record and record['lunch_glucose'] is not none else '—' }}</td>
+          <td>{{ record['dinner_time'] or '—' if record else '—' }}</td><td class="food">{{ record['dinner_food'] or '—' if record else '—' }}</td>
+          <td class="glucose {{ record['dinner_glucose']|glucose_status(7.8) if record else 'empty' }}">{{ record['dinner_glucose'] if record and record['dinner_glucose'] is not none else '—' }}</td>
+          <td class="notes">{{ record['notes'] or '—' if record else '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="mobile-records" aria-label="手機版每日紀錄">
+  {% for day, record in days %}
+  <a class="mobile-day" href="{{ url_for('web.edit_record', record_date=day.isoformat()) }}">
+    <div class="mobile-day-head"><strong>{{ '%02d'|format(day.day) }} / {{ '%02d'|format(day.month) }}</strong><span>{{ ['MON','TUE','WED','THU','FRI','SAT','SUN'][day.weekday()] }} ›</span></div>
+    {% if record %}
+    <div class="mobile-values">
+      <span>{{ t('fasting') }} <b class="{{ record['fasting_glucose']|glucose_status(5.1) }}">{{ record['fasting_glucose'] if record['fasting_glucose'] is not none else '--' }}</b></span>
+      <span>{{ t('breakfast') }} <b class="{{ record['breakfast_glucose']|glucose_status(7.8) }}">{{ record['breakfast_glucose'] if record['breakfast_glucose'] is not none else '--' }}</b></span>
+      <span>{{ t('lunch') }} <b class="{{ record['lunch_glucose']|glucose_status(7.8) }}">{{ record['lunch_glucose'] if record['lunch_glucose'] is not none else '--' }}</b></span>
+      <span>{{ t('dinner') }} <b class="{{ record['dinner_glucose']|glucose_status(7.8) }}">{{ record['dinner_glucose'] if record['dinner_glucose'] is not none else '--' }}</b></span>
+    </div>
+    {% else %}<div class="mobile-empty">{{ t('no_data') }}</div>{% endif %}
+  </a>
+  {% endfor %}
+</section>
+{% endblock %}

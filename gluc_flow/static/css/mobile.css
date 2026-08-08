@@ -1,0 +1,23 @@
+@media (max-width: 760px) {
+  body { font-size: 15px; line-height: 1.55; }
+  .topbar .button, .hero .button { font-size: 13px; }
+  .language-option { font-size: 13px; padding: 6px 11px; }
+  .hero p, .chart-heading p, .period-hint { font-size: 13px; }
+  .legend { font-size: 13px; }
+  .mobile-day-head { padding: 13px 14px; font-size: 15px; }
+  .mobile-day-head span { font-size: 13px; }
+  .mobile-values { font-size: 14px; padding: 13px 14px; gap: 11px; }
+  .mobile-values span { padding-bottom: 7px; }
+  .mobile-empty { font-size: 14px; padding: 16px; }
+  .period-tabs button { font-size: 14px; padding: 12px 5px; }
+  .stack-form label, .record-form label { font-size: 14px; }
+  .stack-form input, .record-form input, .record-form textarea {
+    font-size: 16px;
+    padding: 13px;
+  }
+  .step-copy h2, .meal-header { font-size: 20px; }
+  .step-copy p, .meal-header small { font-size: 13px; }
+  .form-actions .button { font-size: 15px; padding: 12px; }
+  .chart-legend { font-size: 12px; }
+  .axis-label { font-size: 12px; }
+}

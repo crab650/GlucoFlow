@@ -1,0 +1,60 @@
+import sqlite3
+from pathlib import Path
+
+from flask import current_app, g
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    display_name TEXT NOT NULL,
+    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS daily_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    record_date TEXT NOT NULL,
+    fasting_glucose REAL,
+    breakfast_time TEXT,
+    breakfast_food TEXT,
+    breakfast_glucose REAL,
+    lunch_time TEXT,
+    lunch_food TEXT,
+    lunch_glucose REAL,
+    dinner_time TEXT,
+    dinner_food TEXT,
+    dinner_glucose REAL,
+    notes TEXT,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, record_date),
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+"""
+
+
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(current_app.config["DATABASE"])
+        g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA foreign_keys = ON")
+    return g.db
+
+
+def init_db() -> None:
+    database_path = Path(current_app.config["DATABASE"])
+    database_path.parent.mkdir(parents=True, exist_ok=True)
+    db = get_db()
+    db.executescript(SCHEMA)
+    db.commit()
+
+
+def register_database(app) -> None:
+    @app.teardown_appcontext
+    def close_db(_error=None):
+        db = g.pop("db", None)
+        if db is not None:
+            db.close()
+

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="{{ {'zh':'zh-Hant','vi':'vi','en':'en'}[current_language] }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123a73">
+  <title>{% block title %}GlucoFlow{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('web.dashboard') }}" aria-label="GlucoFlow 首頁">
+      <span class="brand-mark" aria-hidden="true">G</span>
+      <span><strong>GlucoFlow</strong><small>{{ t('tagline') }}</small></span>
+    </a>
+    {% if session.get('user_id') %}
+      <div class="user-menu">
+        <span class="user-name">{{ session.get('display_name') }}</span>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="button button-quiet" type="submit">{{ t('logout') }}</button>
+        </form>
+      </div>
+    {% endif %}
+  </header>
+  <nav class="language-bar" aria-label="Language">
+    {% for code, label in languages.items() %}
+    <form method="post" action="{{ url_for('web.set_language', code=code) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ request.script_root }}{{ request.full_path.rstrip('?') }}">
+      <button class="language-option {{ 'active' if current_language == code }}" type="submit">{{ label }}</button>
+    </form>
+    {% endfor %}
+  </nav>
+  <main class="page {% block page_class %}{% endblock %}">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}<div class="messages" aria-live="polite">
+        {% for category, message in messages %}<div class="alert {{ category }}">{{ message }}</div>{% endfor %}
+      </div>{% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer>GlucoFlow v{{ app_version }} · {{ t('disclaimer') }}</footer>
+</body>
+</html>
