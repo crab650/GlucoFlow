@@ -5,7 +5,8 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, s
 
 from .db import get_db
 from .security import login_required, validate_csrf
-from .services import GLUCOSE_FIELDS, glucose_status, normalize_record, parse_iso_date
+from .services import (GLUCOSE_FIELDS, glucose_from_mmol, glucose_status,
+                       normalize_glucose_unit, normalize_record, parse_iso_date)
 from .i18n import LANGUAGES, translate
 from .export import build_month_workbook
 
@@ -24,14 +25,20 @@ def selected_month():
         abort(400, description=translate("invalid_month"))
 
 
-def chart_data(rows, days_in_month):
+def user_glucose_unit(db=None):
+    db = db or get_db()
+    row = db.execute("SELECT glucose_unit FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+    return normalize_glucose_unit(row["glucose_unit"] if row else None)
+
+
+def chart_data(rows, days_in_month, glucose_unit="mmol/L"):
     definitions = (
         ("fasting_glucose", translate("fasting"), "#1769d2"),
         ("breakfast_glucose", translate("breakfast"), "#0b9b67"),
         ("lunch_glucose", translate("lunch"), "#f2a93b"),
         ("dinner_glucose", translate("dinner"), "#9b6ee5"),
     )
-    values = [float(row[field]) for row in rows for field, _, _ in definitions if row[field] is not None]
+    values = [glucose_from_mmol(row[field], glucose_unit) for row in rows for field, _, _ in definitions if row[field] is not None]
     if not values:
         return {"series": [], "y_ticks": [], "has_data": False}
     y_min = max(0, int(min(values)) - 1)
@@ -46,7 +53,7 @@ def chart_data(rows, days_in_month):
 
     series = []
     for field, label, color in definitions:
-        points = [point(int(row["record_date"][-2:]), row[field]) for row in rows if row[field] is not None]
+        points = [point(int(row["record_date"][-2:]), glucose_from_mmol(row[field], glucose_unit)) for row in rows if row[field] is not None]
         series.append({"label": label, "color": color, "points": points})
     ticks = []
     for index in range(5):
@@ -84,11 +91,12 @@ def dashboard():
     previous = (date(year, month, 1).replace(day=1).toordinal() - 1)
     previous_date = date.fromordinal(previous)
     next_date = date.fromordinal(date(year, month, calendar.monthrange(year, month)[1]).toordinal() + 1)
-    chart = chart_data(rows, calendar.monthrange(year, month)[1])
+    glucose_unit = user_glucose_unit()
+    chart = chart_data(rows, calendar.monthrange(year, month)[1], glucose_unit)
     return render_template(
         "dashboard.html", days=days, year=year, month=month,
         previous_month=previous_date.strftime("%Y-%m"), next_month=next_date.strftime("%Y-%m"),
-        today_iso=date.today().isoformat(), chart=chart,
+        today_iso=date.today().isoformat(), chart=chart, glucose_unit=glucose_unit,
     )
 
 
@@ -102,7 +110,7 @@ def export_excel():
         "SELECT * FROM daily_records WHERE user_id = ? AND record_date BETWEEN ? AND ? ORDER BY record_date",
         (session["user_id"], first, last),
     ).fetchall()
-    output = build_month_workbook(rows, year, month, session.get("display_name", ""))
+    output = build_month_workbook(rows, year, month, session.get("display_name", ""), user_glucose_unit())
     return send_file(
         output,
         as_attachment=True,
@@ -123,9 +131,12 @@ def edit_record(record_date):
         "SELECT * FROM daily_records WHERE user_id = ? AND record_date = ?",
         (session["user_id"], selected_date.isoformat()),
     ).fetchone()
+    glucose_unit = user_glucose_unit(db)
     if request.method == "POST":
         validate_csrf()
-        values, errors = normalize_record(request.form)
+        glucose_unit = normalize_glucose_unit(request.form.get("glucose_unit", glucose_unit))
+        db.execute("UPDATE users SET glucose_unit = ? WHERE id = ?", (glucose_unit, session["user_id"]))
+        values, errors = normalize_record(request.form, glucose_unit)
         # Preserve fields omitted by a partial/mobile submission. An explicitly
         # submitted blank still clears that field, while an absent field keeps
         # the value saved earlier in the day.
@@ -158,9 +169,17 @@ def edit_record(record_date):
     # Existing records are sqlite3.Row objects; convert them because the form
     # uses dict.get() for fields that users may complete later in the day.
     record_values = dict(record) if record is not None else {}
-    return render_template("record_form.html", record=record_values, selected_date=selected_date)
+    for field in GLUCOSE_FIELDS:
+        if field in record_values:
+            record_values[field] = glucose_from_mmol(record_values[field], glucose_unit)
+    return render_template("record_form.html", record=record_values, selected_date=selected_date, glucose_unit=glucose_unit)
 
 
 @bp.app_template_filter("glucose_status")
 def status_filter(value, threshold):
     return glucose_status(value, threshold)
+
+
+@bp.app_template_filter("glucose_value")
+def glucose_value_filter(value, unit):
+    return glucose_from_mmol(value, unit)

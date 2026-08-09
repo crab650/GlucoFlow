@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
     display_name TEXT NOT NULL,
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
+    glucose_unit TEXT NOT NULL DEFAULT 'mmol/L',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -48,6 +49,9 @@ def init_db() -> None:
     database_path.parent.mkdir(parents=True, exist_ok=True)
     db = get_db()
     db.executescript(SCHEMA)
+    user_columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
+    if "glucose_unit" not in user_columns:
+        db.execute("ALTER TABLE users ADD COLUMN glucose_unit TEXT NOT NULL DEFAULT 'mmol/L'")
     db.commit()
 
 
@@ -57,4 +61,3 @@ def register_database(app) -> None:
         db = g.pop("db", None)
         if db is not None:
             db.close()
-

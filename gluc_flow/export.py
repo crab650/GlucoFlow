@@ -5,9 +5,10 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from .i18n import translate
+from .services import GLUCOSE_FIELDS, glucose_from_mmol
 
 
-def build_month_workbook(rows, year, month, display_name):
+def build_month_workbook(rows, year, month, display_name, glucose_unit="mmol/L"):
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = f"{year}-{month:02d}"
@@ -29,6 +30,8 @@ def build_month_workbook(rows, year, month, display_name):
         translate("notes"),
     ]
     for column, heading in enumerate(headings, 1):
+        if column in (2, 5, 8, 11):
+            heading = f"{heading} ({glucose_unit})"
         cell = sheet.cell(3, column, heading)
         cell.font = Font(bold=True, color="FFFFFF")
         cell.fill = PatternFill("solid", fgColor="1769D2")
@@ -40,7 +43,10 @@ def build_month_workbook(rows, year, month, display_name):
     )
     for row_index, record in enumerate(rows, 4):
         for column, field in enumerate(fields, 1):
-            sheet.cell(row_index, column, record[field])
+            value = record[field]
+            if field in GLUCOSE_FIELDS:
+                value = glucose_from_mmol(value, glucose_unit)
+            sheet.cell(row_index, column, value)
         for column, field, limit in ((2, "fasting_glucose", 5.1), (5, "breakfast_glucose", 7.8), (8, "lunch_glucose", 7.8), (11, "dinner_glucose", 7.8)):
             value = record[field]
             if value is not None:

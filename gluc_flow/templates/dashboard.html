@@ -15,10 +15,10 @@
   <a href="{{ url_for('web.dashboard', month=next_month) }}" aria-label="{{ t('next_month') }}">→</a>
 </nav>
 
-<div class="legend"><span><i class="dot normal"></i>{{ t('in_range') }}</span><span><i class="dot high"></i>{{ t('above_range') }}</span><span class="threshold">{{ t('threshold') }}</span></div>
+<div class="legend"><span><i class="dot normal"></i>{{ t('in_range') }}</span><span><i class="dot high"></i>{{ t('above_range') }}</span><span class="threshold">{{ t('fasting') }} ≤ {{ 92 if glucose_unit == 'mg/dL' else 5.1 }} · {{ t('after_hour') }} ≤ {{ 140 if glucose_unit == 'mg/dL' else 7.8 }} {{ glucose_unit }}</span></div>
 
 <section class="chart-card">
-  <div class="chart-heading"><div><h2>{{ t('trend_title') }}</h2><p>{{ t('trend_intro') }}</p></div><span>mmol/L</span></div>
+  <div class="chart-heading"><div><h2>{{ t('trend_title') }}</h2><p>{{ t('trend_intro') }}</p></div><span>{{ glucose_unit }}</span></div>
   {% if chart.has_data %}
   <div class="chart-legend">
     {% for series in chart.series %}<span><i style="background:{{ series.color }}"></i>{{ series.label }}</span>{% endfor %}
@@ -57,13 +57,13 @@
       {% for day, record in days %}
         <tr onclick="location.href='{{ url_for('web.edit_record', record_date=day.isoformat()) }}'" tabindex="0">
           <th><a href="{{ url_for('web.edit_record', record_date=day.isoformat()) }}">{{ day.day }} {{ t('day') }} <small>{{ ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][day.weekday()] }}</small></a></th>
-          <td class="glucose {{ record['fasting_glucose']|glucose_status(5.1) if record else 'empty' }}">{{ record['fasting_glucose'] if record and record['fasting_glucose'] is not none else '—' }}</td>
+          <td class="glucose {{ record['fasting_glucose']|glucose_status(5.1) if record else 'empty' }}">{{ record['fasting_glucose']|glucose_value(glucose_unit) if record and record['fasting_glucose'] is not none else '—' }}</td>
           <td>{{ record['breakfast_time'] or '—' if record else '—' }}</td><td class="food">{{ record['breakfast_food'] or '—' if record else '—' }}</td>
-          <td class="glucose {{ record['breakfast_glucose']|glucose_status(7.8) if record else 'empty' }}">{{ record['breakfast_glucose'] if record and record['breakfast_glucose'] is not none else '—' }}</td>
+          <td class="glucose {{ record['breakfast_glucose']|glucose_status(7.8) if record else 'empty' }}">{{ record['breakfast_glucose']|glucose_value(glucose_unit) if record and record['breakfast_glucose'] is not none else '—' }}</td>
           <td>{{ record['lunch_time'] or '—' if record else '—' }}</td><td class="food">{{ record['lunch_food'] or '—' if record else '—' }}</td>
-          <td class="glucose {{ record['lunch_glucose']|glucose_status(7.8) if record else 'empty' }}">{{ record['lunch_glucose'] if record and record['lunch_glucose'] is not none else '—' }}</td>
+          <td class="glucose {{ record['lunch_glucose']|glucose_status(7.8) if record else 'empty' }}">{{ record['lunch_glucose']|glucose_value(glucose_unit) if record and record['lunch_glucose'] is not none else '—' }}</td>
           <td>{{ record['dinner_time'] or '—' if record else '—' }}</td><td class="food">{{ record['dinner_food'] or '—' if record else '—' }}</td>
-          <td class="glucose {{ record['dinner_glucose']|glucose_status(7.8) if record else 'empty' }}">{{ record['dinner_glucose'] if record and record['dinner_glucose'] is not none else '—' }}</td>
+          <td class="glucose {{ record['dinner_glucose']|glucose_status(7.8) if record else 'empty' }}">{{ record['dinner_glucose']|glucose_value(glucose_unit) if record and record['dinner_glucose'] is not none else '—' }}</td>
           <td class="notes">{{ record['notes'] or '—' if record else '—' }}</td>
         </tr>
       {% endfor %}
@@ -78,10 +78,10 @@
     <div class="mobile-day-head"><strong>{{ '%02d'|format(day.day) }} / {{ '%02d'|format(day.month) }}</strong><span>{{ ['MON','TUE','WED','THU','FRI','SAT','SUN'][day.weekday()] }} ›</span></div>
     {% if record %}
     <div class="mobile-values">
-      <span>{{ t('fasting') }} <b class="{{ record['fasting_glucose']|glucose_status(5.1) }}">{{ record['fasting_glucose'] if record['fasting_glucose'] is not none else '--' }}</b></span>
-      <span>{{ t('breakfast') }} <b class="{{ record['breakfast_glucose']|glucose_status(7.8) }}">{{ record['breakfast_glucose'] if record['breakfast_glucose'] is not none else '--' }}</b></span>
-      <span>{{ t('lunch') }} <b class="{{ record['lunch_glucose']|glucose_status(7.8) }}">{{ record['lunch_glucose'] if record['lunch_glucose'] is not none else '--' }}</b></span>
-      <span>{{ t('dinner') }} <b class="{{ record['dinner_glucose']|glucose_status(7.8) }}">{{ record['dinner_glucose'] if record['dinner_glucose'] is not none else '--' }}</b></span>
+      <span>{{ t('fasting') }} <b class="{{ record['fasting_glucose']|glucose_status(5.1) }}">{{ record['fasting_glucose']|glucose_value(glucose_unit) if record['fasting_glucose'] is not none else '--' }}</b></span>
+      <span>{{ t('breakfast') }} <b class="{{ record['breakfast_glucose']|glucose_status(7.8) }}">{{ record['breakfast_glucose']|glucose_value(glucose_unit) if record['breakfast_glucose'] is not none else '--' }}</b></span>
+      <span>{{ t('lunch') }} <b class="{{ record['lunch_glucose']|glucose_status(7.8) }}">{{ record['lunch_glucose']|glucose_value(glucose_unit) if record['lunch_glucose'] is not none else '--' }}</b></span>
+      <span>{{ t('dinner') }} <b class="{{ record['dinner_glucose']|glucose_status(7.8) }}">{{ record['dinner_glucose']|glucose_value(glucose_unit) if record['dinner_glucose'] is not none else '--' }}</b></span>
     </div>
     {% else %}<div class="mobile-empty">{{ t('no_data') }}</div>{% endif %}
   </a>

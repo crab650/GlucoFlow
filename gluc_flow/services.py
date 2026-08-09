@@ -7,6 +7,25 @@ GLUCOSE_FIELDS = {
     "lunch_glucose": 7.8,
     "dinner_glucose": 7.8,
 }
+GLUCOSE_UNITS = ("mmol/L", "mg/dL")
+
+
+def normalize_glucose_unit(value):
+    return value if value in GLUCOSE_UNITS else "mmol/L"
+
+
+def glucose_to_mmol(value, unit):
+    if value is None:
+        return None
+    return float(value) / 18 if normalize_glucose_unit(unit) == "mg/dL" else float(value)
+
+
+def glucose_from_mmol(value, unit):
+    if value is None:
+        return None
+    if normalize_glucose_unit(unit) == "mg/dL":
+        return int(round(float(value) * 18))
+    return round(float(value), 1)
 
 TEXT_FIELDS = (
     "breakfast_time",
@@ -23,7 +42,7 @@ def parse_iso_date(value: str) -> date:
     return date.fromisoformat(value)
 
 
-def normalize_record(form):
+def normalize_record(form, unit="mmol/L"):
     values = {}
     errors = []
     for field, limit in GLUCOSE_FIELDS.items():
@@ -33,9 +52,10 @@ def normalize_record(form):
             continue
         try:
             number = float(raw)
-            if not 1 <= number <= 40:
+            minimum, maximum = (18, 720) if normalize_glucose_unit(unit) == "mg/dL" else (1, 40)
+            if not minimum <= number <= maximum:
                 raise ValueError
-            values[field] = round(number, 1)
+            values[field] = round(glucose_to_mmol(number, unit), 1)
         except ValueError:
             errors.append(("invalid_glucose", {"value": raw}))
 

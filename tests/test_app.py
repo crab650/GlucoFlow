@@ -1,7 +1,9 @@
 import tempfile
 import unittest
+from io import BytesIO
 from pathlib import Path
 
+from openpyxl import load_workbook
 from gluc_flow import create_app
 from werkzeug.middleware.dispatcher import DispatcherMiddleware
 from werkzeug.test import Client
@@ -113,6 +115,27 @@ class GlucoFlowTest(unittest.TestCase):
         self.assertIn('name="fasting_glucose" value="4.9"', completed)
         self.assertIn('name="breakfast_glucose" value="7.1"', completed)
         self.assertIn('value="早餐"', completed)
+    def test_mg_dl_unit_is_remembered_and_used_for_export(self):
+        self.setup_and_login()
+        self.client.get("/records/2026-08-08")
+        response = self.client.post("/records/2026-08-08", data={
+            "csrf_token": self.csrf(), "glucose_unit": "mg/dL",
+            "fasting_glucose": "92", "breakfast_glucose": "140",
+        }, follow_redirects=True)
+        html = response.get_data(as_text=True)
+        self.assertIn("mg/dL", html)
+        self.assertIn('glucose normal">92', html)
+
+        reopened = self.client.get("/records/2026-08-08").get_data(as_text=True)
+        self.assertIn('value="mg/dL" selected', reopened)
+        self.assertIn('name="fasting_glucose" value="92"', reopened)
+
+        exported = self.client.get("/export.xlsx?month=2026-08")
+        workbook = load_workbook(BytesIO(exported.data))
+        sheet = workbook.active
+        self.assertIn("mg/dL", sheet.cell(3, 2).value)
+        self.assertEqual(sheet.cell(4, 2).value, 92)
+        self.assertEqual(sheet.cell(4, 5).value, 140)
 
 
 if __name__ == "__main__":

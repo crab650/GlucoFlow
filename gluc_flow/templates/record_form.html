@@ -8,20 +8,27 @@
 </div>
 <form method="post" class="record-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <section class="notes-card unit-card"><label>{{ t('glucose_unit') }}
+    <select name="glucose_unit">
+      <option value="mmol/L" {{ 'selected' if glucose_unit == 'mmol/L' }}>mmol/L</option>
+      <option value="mg/dL" {{ 'selected' if glucose_unit == 'mg/dL' }}>mg/dL</option>
+    </select>
+    <small>{{ t('glucose_unit_help') }}</small>
+  </label></section>
   <nav class="period-tabs" aria-label="{{ t('time_period') }}">
     <button type="button" data-period="breakfast">☀ {{ t('morning') }}</button>
     <button type="button" data-period="lunch">◉ {{ t('noon') }}</button>
     <button type="button" data-period="dinner">☾ {{ t('evening') }}</button>
   </nav>
   <p class="period-hint">{{ t('period_hint') }}</p>
-  <section class="step-card fasting period-panel period-breakfast period-active"><div class="step-number">1</div><div class="step-copy"><h2>{{ t('morning_fasting') }}</h2><p>{{ t('fasting_help') }}</p></div><label>{{ t('glucose') }} <span>mmol/L</span><input type="number" inputmode="decimal" min="1" max="40" step="0.1" name="fasting_glucose" value="{{ record.get('fasting_glucose') or '' }}" placeholder="4.8"></label></section>
+  <section class="step-card fasting period-panel period-breakfast period-active"><div class="step-number">1</div><div class="step-copy"><h2>{{ t('morning_fasting') }}</h2><p>{{ t('fasting_help') }}</p></div><label>{{ t('glucose') }} <span>{{ glucose_unit }}</span><input type="number" inputmode="decimal" min="{{ 18 if glucose_unit == 'mg/dL' else 1 }}" max="{{ 720 if glucose_unit == 'mg/dL' else 40 }}" step="{{ 1 if glucose_unit == 'mg/dL' else 0.1 }}" name="fasting_glucose" value="{{ record.get('fasting_glucose') or '' }}" placeholder="{{ 86 if glucose_unit == 'mg/dL' else 4.8 }}"></label></section>
   {% for meal, title_key, time_step, glucose_step in [('breakfast','breakfast',2,3), ('lunch','lunch',4,5), ('dinner','dinner',6,7)] %}
   <section class="meal-card period-panel period-{{ meal }} {{ 'period-active' if meal == 'breakfast' }}">
     <div class="meal-header"><span>{{ t(title_key) }}</span><small>{{ t('entry', number=time_step) }} · {{ t('entry', number=glucose_step) }}</small></div>
     <div class="meal-fields">
       <label>{{ t('meal_time') }}<input type="time" name="{{ meal }}_time" value="{{ record.get(meal ~ '_time') or '' }}"></label>
       <label>{{ t('what_ate') }}<input name="{{ meal }}_food" maxlength="300" value="{{ record.get(meal ~ '_food') or '' }}" placeholder="{{ t('food_placeholder') }}"></label>
-      <label>{{ t('after_meal_glucose') }} <span>mmol/L</span><input type="number" inputmode="decimal" min="1" max="40" step="0.1" name="{{ meal }}_glucose" value="{{ record.get(meal ~ '_glucose') or '' }}" placeholder="6.9"></label>
+      <label>{{ t('after_meal_glucose') }} <span>{{ glucose_unit }}</span><input type="number" inputmode="decimal" min="{{ 18 if glucose_unit == 'mg/dL' else 1 }}" max="{{ 720 if glucose_unit == 'mg/dL' else 40 }}" step="{{ 1 if glucose_unit == 'mg/dL' else 0.1 }}" name="{{ meal }}_glucose" value="{{ record.get(meal ~ '_glucose') or '' }}" placeholder="{{ 124 if glucose_unit == 'mg/dL' else 6.9 }}"></label>
     </div>
   </section>
   {% endfor %}
