@@ -24,8 +24,8 @@ def glucose_from_mmol(value, unit):
     if value is None:
         return None
     if normalize_glucose_unit(unit) == "mg/dL":
-        return int(round(float(value) * 18))
-    return round(float(value), 1)
+        return round(float(value) * 18, 2)
+    return round(float(value), 2)
 
 TEXT_FIELDS = (
     "breakfast_time",
@@ -55,7 +55,7 @@ def normalize_record(form, unit="mmol/L"):
             minimum, maximum = (18, 720) if normalize_glucose_unit(unit) == "mg/dL" else (1, 40)
             if not minimum <= number <= maximum:
                 raise ValueError
-            values[field] = round(glucose_to_mmol(number, unit), 1)
+            values[field] = round(glucose_to_mmol(number, unit), 2)
         except ValueError:
             errors.append(("invalid_glucose", {"value": raw}))
 

@@ -1,0 +1,21 @@
+.display-unit-form label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #fff;
+  font-size: 12px;
+}
+
+.display-unit-form select {
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 8px;
+  background: #fff;
+  color: #123a73;
+}
+
+@media (max-width: 760px) {
+  .display-unit-form {
+    margin-bottom: 9px;
+  }
+}

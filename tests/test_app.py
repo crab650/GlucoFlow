@@ -54,8 +54,8 @@ class GlucoFlowTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("紀錄已儲存", html)
         self.assertIn("蛋與吐司", html)
-        self.assertIn('glucose normal">5.1', html)
-        self.assertIn('glucose high">7.9', html)
+        self.assertIn('glucose normal">5.10', html)
+        self.assertIn('glucose high">7.90', html)
 
     def test_csrf_is_required(self):
         self.client.get("/auth/setup")
@@ -105,37 +105,47 @@ class GlucoFlowTest(unittest.TestCase):
 
         reopened = self.client.get("/records/2026-08-08")
         self.assertEqual(reopened.status_code, 200)
-        self.assertIn('name="fasting_glucose" value="4.9"', reopened.get_data(as_text=True))
+        self.assertIn('name="fasting_glucose" value="4.90"', reopened.get_data(as_text=True))
 
         self.client.post("/records/2026-08-08", data={
             "csrf_token": self.csrf(), "breakfast_time": "07:30",
             "breakfast_food": "早餐", "breakfast_glucose": "7.1",
         })
         completed = self.client.get("/records/2026-08-08").get_data(as_text=True)
-        self.assertIn('name="fasting_glucose" value="4.9"', completed)
-        self.assertIn('name="breakfast_glucose" value="7.1"', completed)
+        self.assertIn('name="fasting_glucose" value="4.90"', completed)
+        self.assertIn('name="breakfast_glucose" value="7.10"', completed)
         self.assertIn('value="早餐"', completed)
     def test_mg_dl_unit_is_remembered_and_used_for_export(self):
         self.setup_and_login()
         self.client.get("/records/2026-08-08")
         response = self.client.post("/records/2026-08-08", data={
-            "csrf_token": self.csrf(), "glucose_unit": "mg/dL",
-            "fasting_glucose": "92", "breakfast_glucose": "140",
+            "csrf_token": self.csrf(), "input_glucose_unit": "mg/dL",
+            "fasting_glucose": "92.34", "breakfast_glucose": "140.56",
         }, follow_redirects=True)
         html = response.get_data(as_text=True)
         self.assertIn("mg/dL", html)
-        self.assertIn('glucose normal">92', html)
+        self.assertIn('glucose high">5.13', html)
 
         reopened = self.client.get("/records/2026-08-08").get_data(as_text=True)
         self.assertIn('value="mg/dL" selected', reopened)
-        self.assertIn('name="fasting_glucose" value="92"', reopened)
+        self.assertIn('name="fasting_glucose" value="92.34"', reopened)
+
+        self.client.get("/?month=2026-08")
+        self.client.post("/display-unit", data={
+            "csrf_token": self.csrf(), "display_glucose_unit": "mmol/L",
+            "next": "/?month=2026-08",
+        })
+        dashboard = self.client.get("/?month=2026-08").get_data(as_text=True)
+        self.assertIn('name="display_glucose_unit"', dashboard)
+        self.assertIn('glucose high">5.13', dashboard)
 
         exported = self.client.get("/export.xlsx?month=2026-08")
         workbook = load_workbook(BytesIO(exported.data))
         sheet = workbook.active
-        self.assertIn("mg/dL", sheet.cell(3, 2).value)
-        self.assertEqual(sheet.cell(4, 2).value, 92)
-        self.assertEqual(sheet.cell(4, 5).value, 140)
+        self.assertIn("mmol/L", sheet.cell(3, 2).value)
+        self.assertEqual(sheet.cell(4, 2).value, 5.13)
+        self.assertEqual(sheet.cell(4, 5).value, 7.81)
+        self.assertEqual(sheet.cell(4, 2).number_format, "0.00")
 
 
 if __name__ == "__main__":

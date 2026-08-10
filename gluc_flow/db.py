@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
     glucose_unit TEXT NOT NULL DEFAULT 'mmol/L',
+    input_glucose_unit TEXT NOT NULL DEFAULT 'mmol/L',
+    display_glucose_unit TEXT NOT NULL DEFAULT 'mmol/L',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -52,6 +54,12 @@ def init_db() -> None:
     user_columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
     if "glucose_unit" not in user_columns:
         db.execute("ALTER TABLE users ADD COLUMN glucose_unit TEXT NOT NULL DEFAULT 'mmol/L'")
+    if "input_glucose_unit" not in user_columns:
+        db.execute("ALTER TABLE users ADD COLUMN input_glucose_unit TEXT NOT NULL DEFAULT 'mmol/L'")
+        db.execute("UPDATE users SET input_glucose_unit = glucose_unit")
+    if "display_glucose_unit" not in user_columns:
+        db.execute("ALTER TABLE users ADD COLUMN display_glucose_unit TEXT NOT NULL DEFAULT 'mmol/L'")
+        db.execute("UPDATE users SET display_glucose_unit = glucose_unit")
     db.commit()
 
 

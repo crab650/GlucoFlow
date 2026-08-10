@@ -46,7 +46,9 @@ def build_month_workbook(rows, year, month, display_name, glucose_unit="mmol/L")
             value = record[field]
             if field in GLUCOSE_FIELDS:
                 value = glucose_from_mmol(value, glucose_unit)
-            sheet.cell(row_index, column, value)
+            cell = sheet.cell(row_index, column, value)
+            if field in GLUCOSE_FIELDS and value is not None:
+                cell.number_format = "0.00"
         for column, field, limit in ((2, "fasting_glucose", 5.1), (5, "breakfast_glucose", 7.8), (8, "lunch_glucose", 7.8), (11, "dinner_glucose", 7.8)):
             value = record[field]
             if value is not None:

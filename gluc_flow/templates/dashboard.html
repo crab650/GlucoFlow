@@ -4,6 +4,16 @@
 <section class="hero">
   <div><div class="eyebrow">{{ t('monthly_overview') }}</div><h1>{{ t('tracking_title') }}</h1><p>{{ session.get('display_name') }}，{{ t('tracking_intro') }}</p></div>
   <div class="hero-actions">
+    <form method="post" action="{{ url_for('web.set_display_unit') }}" class="display-unit-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ request.script_root }}{{ request.full_path.rstrip('?') }}">
+      <label>{{ t('display_glucose_unit') }}
+        <select name="display_glucose_unit" onchange="this.form.submit()">
+          <option value="mmol/L" {{ 'selected' if glucose_unit == 'mmol/L' }}>mmol/L</option>
+          <option value="mg/dL" {{ 'selected' if glucose_unit == 'mg/dL' }}>mg/dL</option>
+        </select>
+      </label>
+    </form>
     <a class="button button-export desktop-only" href="{{ url_for('web.export_excel', month=('%04d-%02d'|format(year, month))) }}">⇩ {{ t('export_excel') }}</a>
     <a class="button button-primary" href="{{ url_for('web.edit_record', record_date=today_iso) }}">＋ {{ t('today_record') }}</a>
   </div>

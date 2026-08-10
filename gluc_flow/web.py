@@ -25,10 +25,16 @@ def selected_month():
         abort(400, description=translate("invalid_month"))
 
 
-def user_glucose_unit(db=None):
+def user_glucose_units(db=None):
     db = db or get_db()
-    row = db.execute("SELECT glucose_unit FROM users WHERE id = ?", (session["user_id"],)).fetchone()
-    return normalize_glucose_unit(row["glucose_unit"] if row else None)
+    row = db.execute(
+        "SELECT input_glucose_unit, display_glucose_unit FROM users WHERE id = ?",
+        (session["user_id"],),
+    ).fetchone()
+    if not row:
+        return "mmol/L", "mmol/L"
+    return (normalize_glucose_unit(row["input_glucose_unit"]),
+            normalize_glucose_unit(row["display_glucose_unit"]))
 
 
 def chart_data(rows, days_in_month, glucose_unit="mmol/L"):
@@ -58,7 +64,7 @@ def chart_data(rows, days_in_month, glucose_unit="mmol/L"):
     ticks = []
     for index in range(5):
         value = y_min + (y_max - y_min) * index / 4
-        ticks.append({"value": round(value, 1), "y": round(205 - index * 42.5, 1)})
+        ticks.append({"value": f"{value:.2f}", "y": round(205 - index * 42.5, 1)})
     return {"series": series, "y_ticks": list(reversed(ticks)), "has_data": True}
 
 
@@ -91,13 +97,27 @@ def dashboard():
     previous = (date(year, month, 1).replace(day=1).toordinal() - 1)
     previous_date = date.fromordinal(previous)
     next_date = date.fromordinal(date(year, month, calendar.monthrange(year, month)[1]).toordinal() + 1)
-    glucose_unit = user_glucose_unit()
-    chart = chart_data(rows, calendar.monthrange(year, month)[1], glucose_unit)
+    _input_unit, display_unit = user_glucose_units()
+    chart = chart_data(rows, calendar.monthrange(year, month)[1], display_unit)
     return render_template(
         "dashboard.html", days=days, year=year, month=month,
         previous_month=previous_date.strftime("%Y-%m"), next_month=next_date.strftime("%Y-%m"),
-        today_iso=date.today().isoformat(), chart=chart, glucose_unit=glucose_unit,
+        today_iso=date.today().isoformat(), chart=chart, glucose_unit=display_unit,
     )
+
+
+@bp.post("/display-unit")
+@login_required
+def set_display_unit():
+    validate_csrf()
+    unit = normalize_glucose_unit(request.form.get("display_glucose_unit"))
+    db = get_db()
+    db.execute("UPDATE users SET display_glucose_unit = ? WHERE id = ?", (unit, session["user_id"]))
+    db.commit()
+    next_url = request.form.get("next", "")
+    if not next_url.startswith("/") or next_url.startswith("//"):
+        next_url = url_for("web.dashboard")
+    return redirect(next_url)
 
 
 @bp.get("/export.xlsx")
@@ -110,7 +130,8 @@ def export_excel():
         "SELECT * FROM daily_records WHERE user_id = ? AND record_date BETWEEN ? AND ? ORDER BY record_date",
         (session["user_id"], first, last),
     ).fetchall()
-    output = build_month_workbook(rows, year, month, session.get("display_name", ""), user_glucose_unit())
+    _input_unit, display_unit = user_glucose_units()
+    output = build_month_workbook(rows, year, month, session.get("display_name", ""), display_unit)
     return send_file(
         output,
         as_attachment=True,
@@ -131,12 +152,12 @@ def edit_record(record_date):
         "SELECT * FROM daily_records WHERE user_id = ? AND record_date = ?",
         (session["user_id"], selected_date.isoformat()),
     ).fetchone()
-    glucose_unit = user_glucose_unit(db)
+    input_unit, _display_unit = user_glucose_units(db)
     if request.method == "POST":
         validate_csrf()
-        glucose_unit = normalize_glucose_unit(request.form.get("glucose_unit", glucose_unit))
-        db.execute("UPDATE users SET glucose_unit = ? WHERE id = ?", (glucose_unit, session["user_id"]))
-        values, errors = normalize_record(request.form, glucose_unit)
+        input_unit = normalize_glucose_unit(request.form.get("input_glucose_unit", input_unit))
+        db.execute("UPDATE users SET input_glucose_unit = ? WHERE id = ?", (input_unit, session["user_id"]))
+        values, errors = normalize_record(request.form, input_unit)
         # Preserve fields omitted by a partial/mobile submission. An explicitly
         # submitted blank still clears that field, while an absent field keeps
         # the value saved earlier in the day.
@@ -171,8 +192,8 @@ def edit_record(record_date):
     record_values = dict(record) if record is not None else {}
     for field in GLUCOSE_FIELDS:
         if field in record_values:
-            record_values[field] = glucose_from_mmol(record_values[field], glucose_unit)
-    return render_template("record_form.html", record=record_values, selected_date=selected_date, glucose_unit=glucose_unit)
+            record_values[field] = glucose_from_mmol(record_values[field], input_unit)
+    return render_template("record_form.html", record=record_values, selected_date=selected_date, glucose_unit=input_unit)
 
 
 @bp.app_template_filter("glucose_status")
@@ -182,4 +203,5 @@ def status_filter(value, threshold):
 
 @bp.app_template_filter("glucose_value")
 def glucose_value_filter(value, unit):
-    return glucose_from_mmol(value, unit)
+    converted = glucose_from_mmol(value, unit)
+    return f"{converted:.2f}" if converted is not None else ""

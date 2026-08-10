@@ -1,5 +1,5 @@
 (() => {
-  const unitSelect = document.querySelector('[name="glucose_unit"]');
+  const unitSelect = document.querySelector('[name="input_glucose_unit"]');
   const glucoseInputs = Array.from(document.querySelectorAll('[name$="_glucose"]'));
   if (unitSelect) {
     unitSelect.addEventListener("change", () => {
@@ -7,11 +7,11 @@
       glucoseInputs.forEach((input) => {
         if (input.value !== "") {
           const value = Number(input.value);
-          input.value = nextUnit === "mg/dL" ? Math.round(value * 18) : (value / 18).toFixed(1);
+          input.value = (nextUnit === "mg/dL" ? value * 18 : value / 18).toFixed(2);
         }
         input.min = nextUnit === "mg/dL" ? "18" : "1";
         input.max = nextUnit === "mg/dL" ? "720" : "40";
-        input.step = nextUnit === "mg/dL" ? "1" : "0.1";
+        input.step = "0.01";
         const unitLabel = input.closest("label").querySelector("span");
         if (unitLabel) unitLabel.textContent = nextUnit;
       });
